@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment Tracker — AR Dashboard</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --primary:    #4f46e5;
+      --primary-dk: #3730a3;
+      --success:    #16a34a;
+      --warning:    #d97706;
+      --danger:     #dc2626;
+      --info:       #2563eb;
+      --purple:     #7c3aed;
+      --bg:         #f1f5f9;
+      --surface:    #ffffff;
+      --border:     #e2e8f0;
+      --text:       #0f172a;
+      --muted:      #64748b;
+      --radius:     12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      height: 100vh; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+
+    /* ══════════ HEADER ══════════ */
+    header {
+      background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 50%, #7c3aed 100%);
+      color: #fff; padding: 12px 36px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px;
+    }
+    .hdr-brand h1 { font-size: 1.5rem; font-weight: 900; letter-spacing: -.02em; }
+    .hdr-brand .hdr-date { font-size: .82rem; opacity: .8; margin-top: 3px; }
+
+    .hdr-clock {
+      text-align: center;
+      background: rgba(255,255,255,.1); border-radius: 10px; padding: 8px 24px;
+    }
+    .hdr-clock .time { font-size: 1.8rem; font-weight: 900; letter-spacing: .04em; line-height: 1; font-variant-numeric: tabular-nums; }
+    .hdr-clock .ampm { font-size: .8rem; opacity: .8; margin-top: 2px; text-align: center; }
+
+    .hdr-right { display: flex; align-items: center; gap: 12px; }
+    .conn-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: .75rem; font-weight: 700; background: rgba(255,255,255,.15);
+      border-radius: 20px; padding: 6px 14px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,.2); transition: background .2s;
+    }
+    .conn-pill:hover { background: rgba(255,255,255,.25); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .dot-green  { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+    .dot-red    { background: #f87171; box-shadow: 0 0 6px #f87171; }
+    .dot-yellow { background: #fbbf24; box-shadow: 0 0 6px #fbbf24; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    .week-badge {
+      background: rgba(255,255,255,.15); border-radius: 10px;
+      padding: 8px 18px; text-align: center;
+      border: 1px solid rgba(255,255,255,.2);
+    }
+    .week-badge .wlabel { font-size: .62rem; text-transform: uppercase; letter-spacing: .1em; opacity: .75; }
+    .week-badge .wnum  { font-size: 1.4rem; font-weight: 900; line-height: 1; }
+
+    .sync-info { font-size: .7rem; opacity: .65; text-align: right; }
+
+    /* ══════════ NAV ══════════ */
+    nav {
+      background: #fff; border-bottom: 2px solid var(--border);
+      padding: 0 36px; display: flex; align-items: center; gap: 2px;
+    }
+    nav button {
+      padding: 14px 20px; border: none; background: none; cursor: pointer;
+      font-size: .9rem; font-weight: 700; color: var(--muted);
+      border-bottom: 3px solid transparent; transition: .15s; margin-bottom: -2px;
+    }
+    nav button.active { color: var(--primary); border-bottom-color: var(--primary); }
+    nav button:hover:not(.active) { color: var(--text); background: var(--bg); }
+    .nav-add-btn {
+      margin-left: auto;
+      background: var(--primary); color: #fff;
+      border: none; border-radius: 8px; padding: 8px 18px;
+      font-size: .85rem; font-weight: 700; cursor: pointer; transition: .15s;
+    }
+    .nav-add-btn:hover { background: var(--primary-dk); }
+    .nav-sheet-btn {
+      background: #dcfce7; color: #15803d;
+      border: none; border-radius: 8px; padding: 8px 14px;
+      font-size: .85rem; font-weight: 700; cursor: pointer; transition: .15s;
+      white-space: nowrap; margin-left: 8px;
+    }
+    .nav-sheet-btn:hover { background: #bbf7d0; }
+
+    /* ══════════ LAYOUT ══════════ */
+    header { flex-shrink: 0; }
+    nav    { flex-shrink: 0; }
+    main { flex: 1; min-height: 0; overflow: hidden; width: 100%; padding: 14px 36px; display: flex; flex-direction: column; }
+    .tab-pane { display: none; height: 100%; }
+    .tab-pane.active { display: flex; flex-direction: column; height: 100%; }
+
+    /* ══════════ STAT CARDS ══════════ */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px; margin-bottom: 12px; flex-shrink: 0;
+    }
+    .card {
+      background: #fff; border-radius: var(--radius);
+      padding: 13px 16px; border: 1px solid var(--border);
+      position: relative; overflow: hidden;
+    }
+    .card::before {
+      content: ''; position: absolute; top: 0; left: 0;
+      width: 4px; height: 100%;
+    }
+    .c-default::before { background: var(--text); }
+    .c-danger::before  { background: var(--danger); }
+    .c-warning::before { background: var(--warning); }
+    .c-month::before   { background: var(--info); }
+    .c-success::before { background: var(--success); }
+    .card-label { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; }
+    .card-value { font-size: 1.7rem; font-weight: 900; line-height: 1; letter-spacing: -.02em; }
+    .card-sub   { font-size: .72rem; color: var(--muted); margin-top: 4px; font-weight: 600; }
+    .c-default .card-value { color: var(--text); }
+    .c-danger  .card-value { color: var(--danger); }
+    .c-warning .card-value { color: var(--warning); }
+    .c-month   .card-value { color: var(--info); }
+    .c-success .card-value { color: var(--success); }
+
+    /* ══════════ 3-PANEL LAYOUT ══════════ */
+    .dash-panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr;
+      gap: 14px; align-items: stretch;
+      flex: 1; min-height: 0;
+    }
+    .panel {
+      border-radius: var(--radius); overflow: hidden;
+      border: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      min-height: 0;
+    }
+    .panel-head {
+      padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;
+      font-size: .85rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
+    }
+    .panel-count {
+      font-size: .85rem; font-weight: 800;
+      padding: 3px 10px; border-radius: 20px;
+    }
+    .panel-total {
+      font-size: .82rem; font-weight: 700; padding: 8px 20px;
+      border-bottom: 1px solid rgba(0,0,0,.06);
+    }
+    .panel-body { flex: 1; overflow-y: auto; padding: 8px 0; background: #fff; }
+    .panel-body::-webkit-scrollbar { width: 4px; }
+    .panel-body::-webkit-scrollbar-track { background: transparent; }
+    .panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* Panel: Overdue */
+    .panel-overdue .panel-head  { background: #fef2f2; color: #b91c1c; }
+    .panel-overdue .panel-count { background: #fee2e2; color: #b91c1c; }
+    .panel-overdue .panel-total { background: #fef2f2; color: #b91c1c; }
+    /* Panel: This Week */
+    .panel-week .panel-head  { background: #fffbeb; color: #92400e; }
+    .panel-week .panel-count { background: #fef3c7; color: #92400e; }
+    .panel-week .panel-total { background: #fffbeb; color: #92400e; }
+    /* Panel: This Month */
+    .panel-month .panel-head  { background: #eff6ff; color: #1e40af; }
+    .panel-month .panel-count { background: #dbeafe; color: #1e40af; }
+    .panel-month .panel-total { background: #eff6ff; color: #1e40af; }
+
+    /* Panel rows */
+    .prow {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      padding: 12px 20px; border-bottom: 1px solid var(--border); gap: 12px;
+    }
+    .prow:last-child { border-bottom: none; }
+    .prow:hover { background: #fafafa; }
+    .prow-left { flex: 1; }
+    .prow-name { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .prow-meta { font-size: .75rem; color: var(--muted); margin-top: 3px; }
+    .prow-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .prow-amount { font-size: 1.1rem; font-weight: 900; }
+    .prow-late { font-size: .7rem; font-weight: 700; color: var(--danger); }
+    .prow-due  { font-size: .7rem; font-weight: 700; color: var(--muted); }
+
+    /* ══════════ BOX ══════════ */
+    .box { background: #fff; border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 20px; overflow: hidden; }
+    .box-head { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .box-title { font-size: .95rem; font-weight: 700; }
+    .box-body  { padding: 20px; }
+
+    /* ══════════ FORM ══════════ */
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+    .fg { display: flex; flex-direction: column; gap: 5px; }
+    .fg label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .fg input, .fg select { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: .9rem; color: var(--text); outline: none; transition: .15s; }
+    .fg input:focus, .fg select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
+    .fg.end { justify-content: flex-end; }
+
+    /* ══════════ BUTTONS ══════════ */
+    .btn { display: inline-flex; align-items: center; justify-content: center; padding: 9px 18px; border-radius: 8px; border: none; cursor: pointer; font-size: .875rem; font-weight: 700; transition: .15s; white-space: nowrap; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dk); }
+    .btn-success { background: #dcfce7; color: var(--success); }
+    .btn-success:hover:not(:disabled) { background: #bbf7d0; }
+    .btn-danger  { background: #fee2e2; color: var(--danger); }
+    .btn-danger:hover:not(:disabled)  { background: #fecaca; }
+    .btn-neutral { background: var(--bg); border: 1px solid var(--border); color: var(--text); }
+    .btn-neutral:hover:not(:disabled) { background: #e2e8f0; }
+    .btn-sm { padding: 5px 11px; font-size: .75rem; border-radius: 6px; }
+
+    /* ══════════ BADGE ══════════ */
+    .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 20px; font-size: .7rem; font-weight: 700; }
+    .b-overdue { background:#fee2e2; color:#b91c1c; }
+    .b-today   { background:#fff7ed; color:#c2410c; }
+    .b-week    { background:#fefce8; color:#a16207; }
+    .b-pending { background:#eff6ff; color:#1d4ed8; }
+    .b-paid    { background:#dcfce7; color:#15803d; }
+
+    /* ══════════ FILTER BAR ══════════ */
+    .fbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: center; }
+    .fbar select, .fbar input { padding: 8px 11px; border: 1px solid var(--border); border-radius: 7px; font-size: .82rem; background: #fff; color: var(--text); outline: none; }
+    .fbar select:focus, .fbar input:focus { border-color: var(--primary); }
+    .fbar input[type=text] { flex: 1; min-width: 140px; }
+    .fsummary { font-size: .8rem; color: var(--muted); padding: 8px 0; margin-bottom: 10px; border-bottom: 1px solid var(--border); }
+
+    /* ══════════ TABLE ══════════ */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 620px; }
+    th { padding: 10px 14px; text-align: left; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--border); }
+    td { padding: 13px 14px; font-size: .875rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8faff; }
+    .actions { display: flex; gap: 5px; flex-wrap: wrap; }
+
+    /* ══════════ CALENDAR ══════════ */
+    .cal-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .cal-nav h2 { font-size: 1.15rem; font-weight: 800; min-width: 200px; text-align: center; }
+    .cal-nav button { padding: 7px 14px; border: 1px solid var(--border); background: #fff; border-radius: 7px; cursor: pointer; font-size: .85rem; font-weight: 600; transition: .15s; }
+    .cal-nav button:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .cal-hdr { background: var(--bg); padding: 9px 4px; text-align: center; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .cal-cell { background: #fff; min-height: 100px; padding: 7px 6px; cursor: pointer; transition: background .1s; }
+    .cal-cell:hover { background: #f5f3ff; }
+    .cal-cell.other { background: #fafafa; }
+    .cal-cell.today { background: #eff6ff; }
+    .cal-num { font-size: .82rem; font-weight: 700; color: var(--muted); display: inline-block; margin-bottom: 1px; }
+    .cal-cell.today .cal-num { background: var(--primary); color: #fff; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; }
+    .cal-wk  { font-size: .58rem; color: #cbd5e1; font-weight: 600; margin-bottom: 3px; }
+    .cal-dot {
+      font-size: .67rem; padding: 3px 5px; border-radius: 4px;
+      margin-top: 2px; line-height: 1.3;
+    }
+    .cal-dot .cname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+    .cal-dot .camnt { font-weight: 600; opacity: .85; display: block; }
+    .cal-dot.overdue { background:#fee2e2; color:#b91c1c; }
+    .cal-dot.today-d { background:#fff7ed; color:#c2410c; }
+    .cal-dot.week    { background:#fefce8; color:#a16207; }
+    .cal-dot.paid    { background:#dcfce7; color:#15803d; }
+    .cal-dot.pending { background:#eff6ff; color:#1d4ed8; }
+    .more-dot { font-size: .6rem; color: var(--muted); margin-top: 2px; font-style: italic; }
+
+    /* ══════════ MODAL ══════════ */
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 200; align-items: center; justify-content: center; }
+    .overlay.open { display: flex; }
+    .modal { background: #fff; border-radius: 14px; padding: 28px; width: 90%; max-width: 520px; box-shadow: 0 24px 64px rgba(0,0,0,.2); }
+    .modal h3 { font-size: 1.1rem; font-weight: 800; margin-bottom: 20px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 22px; justify-content: flex-end; }
+
+    /* ══════════ SETUP ══════════ */
+    #setup-overlay { display: none; position: fixed; inset: 0; background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 60%, #7c3aed 100%); z-index: 500; align-items: center; justify-content: center; }
+    #setup-overlay.open { display: flex; }
+    .setup-card { background: #fff; border-radius: 18px; padding: 40px; width: 90%; max-width: 580px; box-shadow: 0 40px 100px rgba(0,0,0,.4); }
+    .setup-card h2 { font-size: 1.5rem; font-weight: 900; margin-bottom: 6px; }
+    .setup-card .sub { color: var(--muted); font-size: .9rem; margin-bottom: 28px; }
+    .steps { margin-bottom: 24px; }
+    .step { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; font-size: .875rem; }
+    .step-num { background: var(--primary); color: #fff; min-width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 800; margin-top: 1px; }
+    .step-body strong { display: block; font-weight: 700; margin-bottom: 2px; }
+    .step-body code { background: var(--bg); padding: 2px 7px; border-radius: 4px; font-size: .78rem; }
+    .url-row { display: flex; gap: 10px; margin-top: 20px; }
+    .url-row input { flex: 1; padding: 12px 14px; border: 2px solid var(--border); border-radius: 8px; font-size: .875rem; outline: none; transition: .15s; }
+    .url-row input:focus { border-color: var(--primary); }
+    .setup-err { color: var(--danger); font-size: .8rem; margin-top: 8px; min-height: 18px; }
+
+    /* ══════════ LOADING ══════════ */
+    #loading-overlay { display: none; position: fixed; inset: 0; background: rgba(255,255,255,.7); z-index: 400; align-items: center; justify-content: center; flex-direction: column; gap: 14px; backdrop-filter: blur(2px); }
+    #loading-overlay.open { display: flex; }
+    .spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-msg { font-size: .9rem; color: var(--muted); font-weight: 700; }
+    .spin-sm { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle; }
+
+    /* ══════════ TOAST ══════════ */
+    #toast { position: fixed; bottom: 24px; right: 24px; background: #1e293b; color: #fff; padding: 12px 22px; border-radius: 10px; font-size: .875rem; font-weight: 700; z-index: 999; transform: translateY(80px); opacity: 0; transition: all .3s; }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.err  { background: var(--danger); }
+
+    .empty { text-align: center; padding: 36px 20px; color: var(--muted); font-size: .9rem; }
+
+    /* ══════════ PAYMENTS TAB — internal scroll ══════════ */
+    #tab-payments .box {
+      flex: 1; display: flex; flex-direction: column; min-height: 0; margin-bottom: 0;
+    }
+    #tab-payments .box-body {
+      flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+    }
+    #tab-payments .tbl-wrap {
+      flex: 1; overflow-y: auto; min-height: 0;
+    }
+
+    /* ══════════ CALENDAR TAB — internal scroll ══════════ */
+    #tab-calendar .box:first-child {
+      flex: 1; display: flex; flex-direction: column; min-height: 0; margin-bottom: 0;
+    }
+    #tab-calendar .box:first-child .box-body {
+      flex: 1; overflow-y: auto; min-height: 0;
+    }
+
+    /* ══════════ RESPONSIVE ══════════ */
+    @media (max-width: 1200px) {
+      .cards { grid-template-columns: repeat(3, 1fr); }
+      .dash-panels { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 768px) {
+      /* ── Switch body back to natural scroll on mobile ── */
+      body { height: auto; min-height: 100vh; overflow-y: auto; overflow-x: hidden; }
+      main { flex: none; overflow: visible; padding: 12px 16px; }
+      .tab-pane { height: auto; }
+      .tab-pane.active { display: block; height: auto; overflow: visible; }
+
+      /* ── Header: hide decorative elements, keep brand + conn ── */
+      header { padding: 10px 14px; gap: 8px; }
+      .hdr-brand h1 { font-size: 1.15rem; }
+      .hdr-brand .hdr-date { display: none; }
+      .hdr-clock { display: none; }
+      .week-badge { display: none; }
+      .sync-info { display: none; }
+      .hdr-right { gap: 8px; }
+      .conn-pill { padding: 5px 10px; font-size: .68rem; }
+
+      /* ── Nav: compact tabs, horizontal scroll if needed ── */
+      nav { padding: 0 6px; gap: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      nav button { padding: 11px 8px; font-size: .78rem; letter-spacing: 0; white-space: nowrap; flex-shrink: 0; }
+      .nav-add-btn { padding: 6px 10px; font-size: .75rem; border-radius: 7px; flex-shrink: 0; }
+      .nav-sheet-btn { padding: 6px 10px; font-size: .75rem; margin-left: 6px; flex-shrink: 0; }
+
+      /* ── Stat cards: 2-column grid; last card spans full row ── */
+      .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+      .card { padding: 10px 12px; }
+      .card-value { font-size: 1.3rem; }
+      .card-sub { font-size: .68rem; margin-top: 3px; }
+      .cards .card:last-child { grid-column: span 2; }
+
+      /* ── Dashboard panels: stacked, each capped at 320px with internal scroll ── */
+      .dash-panels { grid-template-columns: 1fr; grid-template-rows: auto; flex: none; gap: 12px; margin-bottom: 16px; }
+      .panel { max-height: 320px; }
+
+      /* ── All Payments tab: undo flex constraints, table scrolls horizontally ── */
+      #tab-payments .box      { flex: none; }
+      #tab-payments .box-body { flex: none; overflow: visible; }
+      #tab-payments .tbl-wrap { flex: none; overflow-x: auto; overflow-y: visible; }
+
+      /* ── Calendar tab: undo flex constraints, cells smaller ── */
+      #tab-calendar .box:first-child             { flex: none; margin-bottom: 12px; }
+      #tab-calendar .box:first-child .box-body   { flex: none; overflow: visible; }
+      .cal-cell   { min-height: 68px; padding: 4px 3px; }
+      .cal-nav h2 { min-width: 120px; font-size: .95rem; }
+      .cal-dot    { font-size: .6rem; padding: 2px 3px; }
+      .cal-dot .cname { font-size: .6rem; }
+
+      /* ── Misc ── */
+      .box-body { padding: 12px; }
+      .modal { padding: 20px 16px; width: 96%; }
+      .setup-card { padding: 24px 18px; }
+      .fbar { gap: 8px; }
+
+      /* ── Table: hide Week column ── */
+      th:nth-child(4), td:nth-child(4) { display: none; }
+    }
+
+    @media (max-width: 420px) {
+      /* ── Extra-small phones ── */
+      nav button { padding: 10px 6px; font-size: .72rem; }
+      .nav-add-btn { padding: 6px 7px; font-size: .7rem; }
+      .card-value { font-size: 1.15rem; }
+      /* Hide Invoice# column to fit table on tiny screens */
+      th:nth-child(2), td:nth-child(2) { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════ SETUP OVERLAY ══════════════ -->
+<div id="setup-overlay">
+  <div class="setup-card">
+    <h2>&#128279; Connect Google Sheets</h2>
+    <p class="sub">All payment data will be stored live in your Google Sheet. One-time setup — takes 2 minutes.</p>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div><div class="step-body"><strong>Open Google Apps Script</strong>Go to <code>script.google.com</code> → click <em>New Project</em></div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-body"><strong>Paste the backend code</strong>Delete existing code, paste the full contents of <code>Code.gs</code> from this folder</div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-body"><strong>Link your Google Sheet</strong>Open a Google Sheet → Extensions → Apps Script (or use the script directly)</div></div>
+      <div class="step"><div class="step-num">4</div><div class="step-body"><strong>Deploy → New Deployment → Web App</strong>Execute as: <code>Me</code> &nbsp;|&nbsp; Who has access: <code>Anyone</code></div></div>
+      <div class="step"><div class="step-num">5</div><div class="step-body"><strong>Copy the Web App URL and paste below</strong></div></div>
+    </div>
+    <div class="url-row">
+      <input id="setup-url-inp" type="url" placeholder="https://script.google.com/macros/s/…/exec" />
+      <button class="btn btn-primary" id="setup-connect-btn" onclick="connectSheet()">Connect</button>
+    </div>
+    <div class="setup-err" id="setup-err"></div>
+  </div>
+</div>
+
+<!-- ══════════════ LOADING OVERLAY ══════════════ -->
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <div class="loading-msg" id="loading-msg">Syncing with Google Sheet…</div>
+</div>
+
+<!-- ══════════════ HEADER ══════════════ -->
+<header>
+  <div class="hdr-brand">
+    <h1>&#128176; Payment Tracker</h1>
+    <div class="hdr-date" id="hdr-date"></div>
+  </div>
+  <div class="hdr-clock">
+    <div class="time" id="hdr-time">--:--</div>
+    <div class="ampm" id="hdr-ampm"></div>
+  </div>
+  <div class="hdr-right">
+    <div class="conn-pill" onclick="openSettings()">
+      <span class="dot dot-yellow" id="conn-dot-el"></span>
+      <span id="conn-label">Connecting…</span>
+    </div>
+    <div class="week-badge">
+      <div class="wlabel">Week</div>
+      <div class="wnum" id="hdr-week"></div>
+    </div>
+    <div class="sync-info">
+      <div id="last-synced">—</div>
+      <div id="next-sync" style="margin-top:2px"></div>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════ NAV ══════════════ -->
+<nav>
+  <button class="active" onclick="gotoTab('dashboard')">Dashboard</button>
+  <button onclick="gotoTab('calendar')">Calendar</button>
+  <button onclick="gotoTab('payments')">All Payments</button>
+  <button class="nav-sheet-btn" onclick="openSheetLink()">&#128202; Sheet</button>
+  <button class="nav-add-btn" onclick="openAddModal()">+ Add Payment</button>
+</nav>
+
+<main>
+
+  <!-- ════════ DASHBOARD ════════ -->
+  <div id="tab-dashboard" class="tab-pane active">
+
+    <!-- Stat Cards -->
+    <div class="cards">
+      <div class="card c-default">
+        <div class="card-label">Total Pending</div>
+        <div class="card-value" id="s-total">&#8377;—</div>
+        <div class="card-sub"  id="s-total-c">—</div>
+      </div>
+      <div class="card c-danger">
+        <div class="card-label">Overdue</div>
+        <div class="card-value" id="s-over">&#8377;—</div>
+        <div class="card-sub"  id="s-over-c">—</div>
+      </div>
+      <div class="card c-warning">
+        <div class="card-label">Due This Week</div>
+        <div class="card-value" id="s-week">&#8377;—</div>
+        <div class="card-sub"  id="s-week-c">—</div>
+      </div>
+      <div class="card c-month">
+        <div class="card-label">Due This Month</div>
+        <div class="card-value" id="s-month">&#8377;—</div>
+        <div class="card-sub"  id="s-month-c">—</div>
+      </div>
+      <div class="card c-success">
+        <div class="card-label">Collected This Month</div>
+        <div class="card-value" id="s-paid">&#8377;—</div>
+        <div class="card-sub"  id="s-paid-c">—</div>
+      </div>
+    </div>
+
+    <!-- 3 Panels -->
+    <div class="dash-panels">
+
+      <!-- OVERDUE -->
+      <div class="panel panel-overdue">
+        <div class="panel-head">
+          &#128308; Overdue
+          <span class="panel-count" id="p-over-count">0</span>
+        </div>
+        <div class="panel-total" id="p-over-total"></div>
+        <div class="panel-body" id="p-over-body">
+          <div class="empty">No overdue payments</div>
+        </div>
+      </div>
+
+      <!-- DUE THIS WEEK -->
+      <div class="panel panel-week">
+        <div class="panel-head">
+          &#128993; Due This Week
+          <span class="panel-count" id="p-week-count">0</span>
+        </div>
+        <div class="panel-total" id="p-week-total"></div>
+        <div class="panel-body" id="p-week-body">
+          <div class="empty">No payments due this week</div>
+        </div>
+      </div>
+
+      <!-- DUE THIS MONTH -->
+      <div class="panel panel-month">
+        <div class="panel-head">
+          &#128309; Due This Month
+          <span class="panel-count" id="p-month-count">0</span>
+        </div>
+        <div class="panel-total" id="p-month-total"></div>
+        <div class="panel-body" id="p-month-body">
+          <div class="empty">No more payments due this month</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ════════ CALENDAR ════════ -->
+  <div id="tab-calendar" class="tab-pane">
+    <div class="box">
+      <div class="box-body">
+        <div class="cal-nav">
+          <button onclick="calMove(-1)">&#8592; Prev</button>
+          <h2 id="cal-label"></h2>
+          <button onclick="calMove(1)">Next &#8594;</button>
+          <button onclick="calToday()" style="margin-left:auto">Today</button>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;font-size:.72rem;">
+          <span class="badge b-overdue">Overdue</span>
+          <span class="badge b-today">Due Today</span>
+          <span class="badge b-week">Due This Week</span>
+          <span class="badge b-pending">Upcoming</span>
+          <span class="badge b-paid">Paid</span>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+    </div>
+    <div class="box" id="day-panel" style="display:none">
+      <div class="box-head">
+        <span class="box-title" id="day-panel-title"></span>
+        <button onclick="document.getElementById('day-panel').style.display='none'" style="background:none;border:none;cursor:pointer;font-size:1.1rem;color:var(--muted)">&#10005;</button>
+      </div>
+      <div class="box-body" id="day-panel-body"></div>
+    </div>
+  </div>
+
+  <!-- ════════ ALL PAYMENTS ════════ -->
+  <div id="tab-payments" class="tab-pane">
+    <div class="box">
+      <div class="box-head">
+        <span class="box-title">All Payments</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-neutral btn-sm" onclick="loadAll()">&#8635; Sync</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddModal()">+ Add New</button>
+        </div>
+      </div>
+      <div class="box-body">
+        <div class="fbar">
+          <select id="f-status" onchange="renderTable()">
+            <option value="all">All Status</option>
+            <option value="overdue">Overdue</option>
+            <option value="week">Due This Week</option>
+            <option value="pending">Pending</option>
+            <option value="paid">Paid</option>
+          </select>
+          <select id="f-month" onchange="renderTable()"><option value="all">All Months</option></select>
+          <select id="f-week"  onchange="renderTable()"><option value="all">All Weeks</option></select>
+          <input id="f-search" type="text" placeholder="Search customer / invoice…" oninput="renderTable()" />
+          <button class="btn btn-neutral btn-sm" onclick="clearFilters()">Clear</button>
+        </div>
+        <div class="fsummary" id="f-summary"></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th><th>Invoice #</th><th>Due Date</th>
+                <th>Week</th><th>Amount</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ADD PAYMENT MODAL -->
+<div class="overlay" id="add-overlay">
+  <div class="modal">
+    <h3>&#10133; Add New Payment</h3>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr">
+      <div class="fg"><label>Customer Name *</label> <input id="i-cust"  type="text"   placeholder="e.g. Acme Pvt Ltd" /></div>
+      <div class="fg"><label>Invoice Number *</label> <input id="i-inv"   type="text"   placeholder="e.g. INV-2024-001" /></div>
+      <div class="fg"><label>Due Date *</label>        <input id="i-due"   type="date" /></div>
+      <div class="fg"><label>Amount (&#8377;) *</label>    <input id="i-amt"   type="number" placeholder="e.g. 75000" min="0" /></div>
+      <div class="fg" style="grid-column:span 2"><label>Notes (optional)</label><input id="i-notes" type="text" placeholder="e.g. 30-day terms, Net-30" /></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-neutral" onclick="closeAddModal()">Cancel</button>
+      <button class="btn btn-primary" id="add-btn" onclick="addPayment()">+ Add Payment</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="overlay" id="edit-overlay">
+  <div class="modal">
+    <h3>&#9999;&#65039; Edit Payment</h3>
+    <input type="hidden" id="e-id" />
+    <div class="form-grid" style="grid-template-columns:1fr 1fr">
+      <div class="fg"><label>Customer Name</label>  <input id="e-cust"  type="text" /></div>
+      <div class="fg"><label>Invoice #</label>       <input id="e-inv"   type="text" /></div>
+      <div class="fg"><label>Due Date</label>        <input id="e-due"   type="date" /></div>
+      <div class="fg"><label>Amount (&#8377;)</label>    <input id="e-amt"   type="number" /></div>
+      <div class="fg" style="grid-column:span 2"><label>Notes</label><input id="e-notes" type="text" /></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-neutral" onclick="closeEditModal()">Cancel</button>
+      <button class="btn btn-primary" id="save-edit-btn" onclick="saveEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="overlay" id="settings-overlay">
+  <div class="modal">
+    <h3>&#9881;&#65039; Connection Settings</h3>
+    <div class="fg" style="margin-bottom:16px">
+      <label>Google Apps Script Web App URL</label>
+      <input id="settings-url-inp" type="url" placeholder="https://script.google.com/macros/s/…/exec" />
+    </div>
+    <div class="fg" style="margin-bottom:4px">
+      <label>Google Sheet URL <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">(optional — for the &#128202; Sheet button)</span></label>
+      <input id="settings-sheet-inp" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-neutral" onclick="closeSettingsModal()">Cancel</button>
+      <button class="btn btn-danger btn-sm" style="margin-right:auto" onclick="disconnectSheet()">Disconnect</button>
+      <button class="btn btn-primary" onclick="saveSettings()">Save & Reconnect</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─────────────────── CONSTANTS ───────────────────
+const MONTHS_LONG  = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const CURR         = '₹';
+const AUTO_REFRESH_MIN = 5;
+
+// ─────────────────── STATE ───────────────────────
+let SCRIPT_URL    = localStorage.getItem('pt_script_url') || '';
+let SHEET_URL     = localStorage.getItem('pt_sheet_url')  || '';
+let payments      = [];
+let calDate       = new Date();
+let busy          = false;
+let syncCountdown = AUTO_REFRESH_MIN * 60;
+
+// ─────────────────── DATE UTILS ──────────────────
+function isoWeek(d) {
+  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - day);
+  const jan1 = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil(((dt - jan1) / 86400000 + 1) / 7);
+}
+function isoWeekYear(d) {
+  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - day);
+  return dt.getUTCFullYear();
+}
+function weekKey(d) { return isoWeekYear(d) + '-W' + String(isoWeek(d)).padStart(2,'0'); }
+function today0()   { const d = new Date(); d.setHours(0,0,0,0); return d; }
+function parseDate(s) {
+  if (!s) return new Date(NaN);
+  const str = String(s);
+  // Already YYYY-MM-DD → append time to avoid UTC shift
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return new Date(str + 'T00:00:00');
+  // ISO datetime (e.g. from Sheets Date object) → strip time component first
+  if (str.includes('T')) return new Date(str.substring(0, 10) + 'T00:00:00');
+  return new Date(str);
+}
+
+function weekBounds(offset) {
+  const t = today0(), dow = t.getDay() === 0 ? 7 : t.getDay();
+  const mon = new Date(t); mon.setDate(t.getDate() - dow + 1 + offset * 7);
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  return [mon, sun];
+}
+function inThisWeek(ds) { const d = parseDate(ds); const [a,b] = weekBounds(0); return d >= a && d <= b; }
+function isOverdue(p)   { return p.status !== 'paid' && parseDate(p.dueDate) < today0(); }
+function isToday(ds)    { return parseDate(ds).getTime() === today0().getTime(); }
+function daysDiff(ds)   { return Math.round((today0() - parseDate(ds)) / 86400000); }
+
+function inThisMonth(ds) {
+  const d = parseDate(ds), now = today0();
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+}
+// "Rest of month" = due this month but AFTER this week (for the month panel, avoid overlap)
+function afterThisWeek(ds) {
+  const [,sun] = weekBounds(0);
+  return parseDate(ds) > sun;
+}
+
+function fmt(n) { return CURR + Number(n).toLocaleString('en-IN'); }
+function fmtCompact(n) {
+  n = Number(n);
+  if (n >= 10000000) return CURR + (n / 10000000).toFixed(1) + 'Cr';
+  if (n >= 100000)   return CURR + (n / 100000).toFixed(1) + 'L';
+  if (n >= 1000)     return CURR + Math.round(n / 1000) + 'K';
+  return CURR + n;
+}
+function fmtDate(s) { const d = parseDate(s); return d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()] + ' ' + d.getFullYear(); }
+function pluralize(n, w) { return n + ' ' + w + (n !== 1 ? 's' : ''); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function statusOf(p) {
+  if (p.status === 'paid') return 'paid';
+  if (parseDate(p.dueDate) < today0()) return 'overdue';
+  if (isToday(p.dueDate))    return 'today';
+  if (inThisWeek(p.dueDate)) return 'week';
+  return 'pending';
+}
+function badge(st) {
+  const map = { overdue:['b-overdue','Overdue'], today:['b-today','Due Today'], week:['b-week','Due This Week'], pending:['b-pending','Pending'], paid:['b-paid','Paid'] };
+  const [cls, lbl] = map[st] || ['b-pending','Pending'];
+  return `<span class="badge ${cls}">${lbl}</span>`;
+}
+
+// ─────────────────── CLOCK ───────────────────────
+function updateClock() {
+  const now = new Date();
+  let h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  document.getElementById('hdr-time').textContent =
+    String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  document.getElementById('hdr-ampm').textContent = ampm;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─────────────────── AUTO-REFRESH ────────────────
+function updateSyncCountdown() {
+  syncCountdown--;
+  if (syncCountdown <= 0) {
+    syncCountdown = AUTO_REFRESH_MIN * 60;
+    if (SCRIPT_URL) loadAll();
+  }
+  const m = Math.floor(syncCountdown / 60), s = syncCountdown % 60;
+  document.getElementById('next-sync').textContent = 'Next sync: ' + m + ':' + String(s).padStart(2,'0');
+}
+setInterval(updateSyncCountdown, 1000);
+
+// ─────────────────── API ─────────────────────────
+async function api(params) {
+  const url = new URL(SCRIPT_URL);
+  Object.entries(params).forEach(([k,v]) => url.searchParams.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
+  const res  = await fetch(url.toString(), { redirect: 'follow' });
+  return JSON.parse(await res.text());
+}
+
+// ─────────────────── LOADING / CONN ──────────────
+function setLoading(on, msg) {
+  document.getElementById('loading-msg').textContent = msg || 'Syncing…';
+  document.getElementById('loading-overlay').classList.toggle('open', on);
+  busy = on;
+}
+function setConn(state) {
+  const dot = document.getElementById('conn-dot-el'), lbl = document.getElementById('conn-label');
+  dot.className = 'dot ' + (state==='connected'?'dot-green':state==='error'?'dot-red':'dot-yellow');
+  lbl.textContent = state==='connected'?'Connected':state==='error'?'Error':'Connecting…';
+}
+
+// ─────────────────── TOAST ───────────────────────
+function toast(msg, isErr) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'toast show' + (isErr?' err':'');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ─────────────────── LOAD ALL ────────────────────
+async function loadAll() {
+  if (!SCRIPT_URL) { showSetup(); return; }
+  setLoading(true, 'Loading from Google Sheet…');
+  setConn('connecting');
+  try {
+    const r = await api({ action: 'getAll' });
+    if (!r.success) throw new Error(r.error || 'Unknown error');
+    payments = r.data || [];
+    setConn('connected');
+    syncCountdown = AUTO_REFRESH_MIN * 60;
+    const now = new Date();
+    document.getElementById('last-synced').textContent =
+      'Synced: ' + now.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+    renderAll();
+    toast('Synced ✓');
+  } catch(e) {
+    setConn('error');
+    toast('Connection failed: ' + e.message, true);
+  } finally {
+    setLoading(false);
+  }
+}
+function renderAll() {
+  renderDashboard();
+  renderCalendar();
+  if (document.getElementById('tab-payments').classList.contains('active')) { populateFilters(); renderTable(); }
+}
+
+// ─────────────────── SETUP / SETTINGS ────────────
+function showSetup() { document.getElementById('setup-overlay').classList.add('open'); }
+function hideSetup() { document.getElementById('setup-overlay').classList.remove('open'); }
+async function connectSheet() {
+  const url = document.getElementById('setup-url-inp').value.trim();
+  const err = document.getElementById('setup-err');
+  if (!url.startsWith('https://script.google.com')) { err.textContent = 'Please enter a valid Apps Script Web App URL.'; return; }
+  err.textContent = '';
+  SCRIPT_URL = url; localStorage.setItem('pt_script_url', url);
+  hideSetup(); await loadAll();
+}
+function openSettings() {
+  document.getElementById('settings-url-inp').value   = SCRIPT_URL;
+  document.getElementById('settings-sheet-inp').value = SHEET_URL;
+  document.getElementById('settings-overlay').classList.add('open');
+}
+function closeSettingsModal() { document.getElementById('settings-overlay').classList.remove('open'); }
+async function saveSettings() {
+  const url   = document.getElementById('settings-url-inp').value.trim();
+  const sUrl  = document.getElementById('settings-sheet-inp').value.trim();
+  if (!url.startsWith('https://script.google.com')) { toast('Invalid Apps Script URL', true); return; }
+  SCRIPT_URL = url; localStorage.setItem('pt_script_url', url);
+  SHEET_URL  = sUrl; sUrl ? localStorage.setItem('pt_sheet_url', sUrl) : localStorage.removeItem('pt_sheet_url');
+  closeSettingsModal(); await loadAll();
+}
+function disconnectSheet() {
+  if (!confirm('Disconnect from Google Sheet?')) return;
+  SCRIPT_URL = ''; localStorage.removeItem('pt_script_url');
+  payments = []; closeSettingsModal(); setConn('error'); renderAll(); showSetup();
+}
+function openSheetLink() {
+  if (!SHEET_URL) {
+    toast('Add your Google Sheet URL in Settings first.', true);
+    openSettings();
+    return;
+  }
+  window.open(SHEET_URL, '_blank', 'noopener');
+}
+
+// ─────────────────── TABS ────────────────────────
+function gotoTab(name) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button:not(.nav-add-btn)').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  ['dashboard','calendar','payments'].forEach((n,i) => { if(n===name) document.querySelectorAll('nav button:not(.nav-add-btn)')[i].classList.add('active'); });
+  if (name === 'calendar') renderCalendar();
+  if (name === 'payments') { populateFilters(); renderTable(); }
+}
+
+// ─────────────────── ADD MODAL ───────────────────
+function openAddModal()  { document.getElementById('add-overlay').classList.add('open'); }
+function closeAddModal() { document.getElementById('add-overlay').classList.remove('open'); }
+
+async function addPayment() {
+  if (busy) return;
+  const cust = document.getElementById('i-cust').value.trim();
+  const inv  = document.getElementById('i-inv').value.trim();
+  const due  = document.getElementById('i-due').value;
+  const amt  = document.getElementById('i-amt').value;
+  const notes= document.getElementById('i-notes').value.trim();
+  if (!cust || !inv || !due || !amt) { toast('Please fill all required fields.', true); return; }
+  const p = { id: Date.now(), customer: cust, invoice: inv, dueDate: due, amount: parseFloat(amt), notes, status: 'pending', createdAt: new Date().toISOString() };
+  const btn = document.getElementById('add-btn');
+  btn.innerHTML = '<span class="spin-sm"></span> Saving…'; btn.disabled = true;
+  setLoading(true, 'Adding to Google Sheet…');
+  try {
+    const r = await api({ action: 'add', data: p });
+    if (!r.success) throw new Error(r.error);
+    payments.push(p);
+    ['i-cust','i-inv','i-due','i-amt','i-notes'].forEach(id => document.getElementById(id).value = '');
+    closeAddModal(); renderAll(); toast('Payment saved ✓');
+  } catch(e) { toast('Failed: ' + e.message, true); }
+  finally { btn.textContent = '+ Add Payment'; btn.disabled = false; setLoading(false); }
+}
+
+// ─────────────────── MARK PAID ───────────────────
+async function markPaid(id) {
+  if (busy) return;
+  const p = payments.find(x => x.id === id);
+  if (!p) return;
+  const ns = p.status === 'paid' ? 'pending' : 'paid';
+  p.status = ns; renderAll();
+  setLoading(true, 'Updating status…');
+  try {
+    const r = await api({ action: 'markPaid', id: String(id), status: ns });
+    if (!r.success) throw new Error(r.error);
+    toast(ns === 'paid' ? 'Marked as Paid ✓' : 'Marked as Pending');
+  } catch(e) { p.status = ns === 'paid' ? 'pending' : 'paid'; renderAll(); toast('Update failed: ' + e.message, true); }
+  finally { setLoading(false); }
+}
+
+// ─────────────────── DELETE ──────────────────────
+async function deletePayment(id) {
+  if (!confirm('Delete this payment?')) return;
+  if (busy) return;
+  setLoading(true, 'Deleting…');
+  try {
+    const r = await api({ action: 'delete', id: String(id) });
+    if (!r.success) throw new Error(r.error);
+    payments = payments.filter(p => p.id !== id); renderAll(); toast('Deleted.');
+  } catch(e) { toast('Delete failed: ' + e.message, true); }
+  finally { setLoading(false); }
+}
+
+// ─────────────────── EDIT ────────────────────────
+function openEdit(id) {
+  const p = payments.find(x => x.id === id); if (!p) return;
+  document.getElementById('e-id').value    = id;
+  document.getElementById('e-cust').value  = p.customer;
+  document.getElementById('e-inv').value   = p.invoice;
+  document.getElementById('e-due').value   = p.dueDate;
+  document.getElementById('e-amt').value   = p.amount;
+  document.getElementById('e-notes').value = p.notes || '';
+  document.getElementById('edit-overlay').classList.add('open');
+}
+function closeEditModal() { document.getElementById('edit-overlay').classList.remove('open'); }
+async function saveEdit() {
+  if (busy) return;
+  const id = parseInt(document.getElementById('e-id').value);
+  const p  = payments.find(x => x.id === id); if (!p) return;
+  const upd = { ...p,
+    customer: document.getElementById('e-cust').value.trim(),
+    invoice:  document.getElementById('e-inv').value.trim(),
+    dueDate:  document.getElementById('e-due').value,
+    amount:   parseFloat(document.getElementById('e-amt').value),
+    notes:    document.getElementById('e-notes').value.trim(),
+  };
+  const btn = document.getElementById('save-edit-btn');
+  btn.innerHTML = '<span class="spin-sm"></span> Saving…'; btn.disabled = true;
+  setLoading(true, 'Updating Google Sheet…');
+  try {
+    const r = await api({ action: 'update', data: upd });
+    if (!r.success) throw new Error(r.error);
+    Object.assign(p, upd); closeEditModal(); renderAll(); toast('Updated ✓');
+  } catch(e) { toast('Update failed: ' + e.message, true); }
+  finally { btn.textContent = 'Save Changes'; btn.disabled = false; setLoading(false); }
+}
+
+// ─────────────────── DASHBOARD ───────────────────
+function renderDashboard() {
+  const now    = today0();
+  const mStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const mEnd   = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const [,wSun] = weekBounds(0);
+
+  let tA=0,tC=0, oA=0,oC=0, wA=0,wC=0, mA=0,mC=0, pA=0,pC=0;
+  payments.forEach(p => {
+    const d = parseDate(p.dueDate);
+    if (p.status !== 'paid') {
+      tA += p.amount; tC++;
+      if (isOverdue(p))           { oA += p.amount; oC++; }
+      if (inThisWeek(p.dueDate))  { wA += p.amount; wC++; }
+      if (inThisMonth(p.dueDate)) { mA += p.amount; mC++; }
+    } else if (d >= mStart && d <= mEnd) { pA += p.amount; pC++; }
+  });
+
+  function s(id,v) { document.getElementById(id).textContent = v; }
+  s('s-total', fmt(tA));  s('s-total-c', pluralize(tC,'invoice'));
+  s('s-over',  fmt(oA));  s('s-over-c',  pluralize(oC,'invoice'));
+  s('s-week',  fmt(wA));  s('s-week-c',  pluralize(wC,'invoice'));
+  s('s-month', fmt(mA));  s('s-month-c', pluralize(mC,'invoice'));
+  s('s-paid',  fmt(pA));  s('s-paid-c',  pluralize(pC,'invoice'));
+
+  // Panel: Overdue
+  const overList = payments.filter(p => isOverdue(p)).sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+  renderPanel('p-over', overList, (p) => {
+    const days = daysDiff(p.dueDate);
+    return `<div class="prow">
+      <div class="prow-left">
+        <div class="prow-name">${esc(p.customer)}</div>
+        <div class="prow-meta">${esc(p.invoice)}${p.notes?' • '+esc(p.notes):''}</div>
+      </div>
+      <div class="prow-right">
+        <div class="prow-amount" style="color:var(--danger)">${fmt(p.amount)}</div>
+        <div class="prow-late">${days} day${days!==1?'s':''} late</div>
+        <button class="btn btn-success btn-sm" onclick="markPaid(${p.id})">Mark Paid</button>
+      </div>
+    </div>`;
+  }, 'No overdue payments');
+
+  // Panel: Due This Week
+  const weekList = payments.filter(p => p.status !== 'paid' && inThisWeek(p.dueDate)).sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+  renderPanel('p-week', weekList, (p) => {
+    return `<div class="prow">
+      <div class="prow-left">
+        <div class="prow-name">${esc(p.customer)}</div>
+        <div class="prow-meta">${esc(p.invoice)} • Due ${fmtDate(p.dueDate)}${p.notes?' • '+esc(p.notes):''}</div>
+      </div>
+      <div class="prow-right">
+        <div class="prow-amount" style="color:var(--warning)">${fmt(p.amount)}</div>
+        <button class="btn btn-success btn-sm" onclick="markPaid(${p.id})">Mark Paid</button>
+      </div>
+    </div>`;
+  }, 'No payments due this week');
+
+  // Panel: Due This Month (after this week — avoids overlap with week panel)
+  const monthList = payments.filter(p => p.status !== 'paid' && inThisMonth(p.dueDate) && !isOverdue(p) && afterThisWeek(p.dueDate)).sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+  renderPanel('p-month', monthList, (p) => {
+    return `<div class="prow">
+      <div class="prow-left">
+        <div class="prow-name">${esc(p.customer)}</div>
+        <div class="prow-meta">${esc(p.invoice)} • Due ${fmtDate(p.dueDate)}${p.notes?' • '+esc(p.notes):''}</div>
+      </div>
+      <div class="prow-right">
+        <div class="prow-amount" style="color:var(--info)">${fmt(p.amount)}</div>
+        <button class="btn btn-success btn-sm" onclick="markPaid(${p.id})">Mark Paid</button>
+      </div>
+    </div>`;
+  }, 'No more payments due this month');
+}
+
+function renderPanel(prefix, list, rowFn, emptyMsg) {
+  document.getElementById(prefix + '-count').textContent = list.length;
+  const total = list.reduce((s,p) => s + p.amount, 0);
+  document.getElementById(prefix + '-total').textContent = list.length ? 'Total: ' + fmt(total) : '';
+  const body = document.getElementById(prefix + '-body');
+  body.innerHTML = list.length ? list.map(rowFn).join('') : `<div class="empty">${emptyMsg}</div>`;
+}
+
+// ─────────────────── CALENDAR ────────────────────
+function renderCalendar() {
+  const yr = calDate.getFullYear(), mo = calDate.getMonth(), now = today0();
+  document.getElementById('cal-label').textContent = MONTHS_LONG[mo] + ' ' + yr;
+
+  const firstDow  = new Date(yr, mo, 1).getDay();
+  let   offset    = firstDow === 0 ? 6 : firstDow - 1;
+  const daysInMo  = new Date(yr, mo + 1, 0).getDate();
+  const daysInPrev= new Date(yr, mo, 0).getDate();
+  const total     = Math.ceil((offset + daysInMo) / 7) * 7;
+
+  let html = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<div class="cal-hdr">${d}</div>`).join('');
+
+  const byDate = {};
+  payments.forEach(p => {
+    // Normalize: strip time component if present (e.g. ISO strings from Sheets)
+    let dk = String(p.dueDate || '');
+    if (dk.includes('T')) dk = dk.substring(0, 10);
+    (byDate[dk] = byDate[dk] || []).push(p);
+  });
+
+  for (let cell = 0; cell < total; cell++) {
+    let day, ds, cls = 'cal-cell';
+    if (cell < offset) {
+      day = daysInPrev - offset + cell + 1;
+      const pm = mo===0?11:mo-1, py = mo===0?yr-1:yr;
+      ds = `${py}-${String(pm+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      cls += ' other';
+    } else if (cell < offset + daysInMo) {
+      day = cell - offset + 1;
+      ds  = `${yr}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      if (parseDate(ds).getTime() === now.getTime()) cls += ' today';
+    } else {
+      day = cell - offset - daysInMo + 1;
+      const nm = mo===11?0:mo+1, ny = mo===11?yr+1:yr;
+      ds = `${ny}-${String(nm+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      cls += ' other';
+    }
+
+    const d    = parseDate(ds), wn = isoWeek(d);
+    const list = byDate[ds] || [];
+    const MAX  = 2;
+    const dots = list.slice(0, MAX).map(p => {
+      const st = statusOf(p);
+      const dc = st==='overdue'?'overdue':st==='today'?'today-d':st==='week'?'week':st==='paid'?'paid':'pending';
+      return `<div class="cal-dot ${dc}" onclick="event.stopPropagation();showDayDetail('${ds}')">
+        <span class="cname">${esc(p.customer)}</span>
+        <span class="camnt">${fmtCompact(p.amount)}</span>
+      </div>`;
+    }).join('');
+    const more   = list.length > MAX ? `<div class="more-dot">+${list.length - MAX} more</div>` : '';
+    const wkHtml = !cls.includes('other') ? `<div class="cal-wk">W${wn}</div>` : '';
+    const numHtml= cls.includes('today')
+      ? `<div class="cal-num" style="background:var(--primary);color:#fff;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.72rem">${day}</div>`
+      : `<div class="cal-num">${day}</div>`;
+
+    html += `<div class="${cls}" onclick="showDayDetail('${ds}')">${numHtml}${wkHtml}${dots}${more}</div>`;
+  }
+  document.getElementById('cal-grid').innerHTML = html;
+}
+
+function showDayDetail(ds) {
+  const list = payments.filter(p => {
+    let dk = String(p.dueDate || '');
+    if (dk.includes('T')) dk = dk.substring(0, 10);
+    return dk === ds;
+  });
+  const panel = document.getElementById('day-panel');
+  if (!list.length) { panel.style.display='none'; return; }
+  document.getElementById('day-panel-title').textContent = 'Payments on ' + fmtDate(ds);
+  document.getElementById('day-panel-body').innerHTML = list.map(p => {
+    const st = statusOf(p);
+    return `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);gap:12px">
+      <div>
+        <div style="font-weight:700">${esc(p.customer)}</div>
+        <div style="font-size:.75rem;color:var(--muted)">${esc(p.invoice)}${p.notes?' • '+esc(p.notes):''}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <strong>${fmt(p.amount)}</strong>${badge(st)}
+        <button class="btn ${p.status==='paid'?'btn-danger':'btn-success'} btn-sm" onclick="markPaid(${p.id}).then(()=>showDayDetail('${ds}'))">
+          ${p.status==='paid'?'Unmark':'Mark Paid'}
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+  panel.style.display = 'block';
+  panel.scrollIntoView({ behavior: 'smooth' });
+}
+function calMove(d) { calDate.setMonth(calDate.getMonth()+d); renderCalendar(); document.getElementById('day-panel').style.display='none'; }
+function calToday() { calDate = new Date(); renderCalendar(); }
+
+// ─────────────────── TABLE ───────────────────────
+function populateFilters() {
+  const months = new Set(), weeks = new Set();
+  payments.forEach(p => {
+    const d = parseDate(p.dueDate);
+    months.add(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);
+    weeks.add(weekKey(d) + '|' + isoWeekYear(d));
+  });
+  const mEl = document.getElementById('f-month'), wEl = document.getElementById('f-week');
+  const mv = mEl.value, wv = wEl.value;
+  mEl.innerHTML = '<option value="all">All Months</option>';
+  [...months].sort().reverse().forEach(m => {
+    const [yr,mo] = m.split('-');
+    mEl.innerHTML += `<option value="${m}">${MONTHS_LONG[+mo-1]} ${yr}</option>`;
+  });
+  wEl.innerHTML = '<option value="all">All Weeks</option>';
+  [...weeks].sort().reverse().forEach(w => {
+    const [wkPart,wy] = w.split('|');
+    const wn = wkPart.split('-W')[1];
+    wEl.innerHTML += `<option value="${w}">Week ${+wn}, ${wy}</option>`;
+  });
+  if (mv) mEl.value = mv;
+  if (wv) wEl.value = wv;
+}
+function renderTable() {
+  const stF = document.getElementById('f-status').value;
+  const moF = document.getElementById('f-month').value;
+  const wkF = document.getElementById('f-week').value;
+  const srch= document.getElementById('f-search').value.toLowerCase();
+  const rows = payments.filter(p => {
+    const st = statusOf(p), d = parseDate(p.dueDate);
+    const mk = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    const wk = weekKey(d) + '|' + isoWeekYear(d);
+    if (stF!=='all' && st!==stF) return false;
+    if (moF!=='all' && mk!==moF) return false;
+    if (wkF!=='all' && wk!==wkF) return false;
+    if (srch && !p.customer.toLowerCase().includes(srch) && !p.invoice.toLowerCase().includes(srch)) return false;
+    return true;
+  }).sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+
+  const total   = rows.reduce((s,p) => s+p.amount, 0);
+  const pending = rows.filter(p => p.status!=='paid').reduce((s,p) => s+p.amount, 0);
+  document.getElementById('f-summary').innerHTML =
+    `Showing <strong>${rows.length}</strong> invoice${rows.length!==1?'s':''} &nbsp;|&nbsp; Total: <strong>${fmt(total)}</strong> &nbsp;|&nbsp; Pending: <strong>${fmt(pending)}</strong>`;
+  const tbody = document.getElementById('tbl-body');
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">No payments match the filters.</td></tr>'; return; }
+  tbody.innerHTML = rows.map(p => {
+    const st = statusOf(p), d = parseDate(p.dueDate);
+    return `<tr>
+      <td><strong>${esc(p.customer)}</strong>${p.notes?`<br><small style="color:var(--muted)">${esc(p.notes)}</small>`:''}</td>
+      <td>${esc(p.invoice)}</td><td>${fmtDate(p.dueDate)}</td>
+      <td style="color:var(--muted);font-size:.78rem">W${isoWeek(d)}</td>
+      <td><strong>${fmt(p.amount)}</strong></td><td>${badge(st)}</td>
+      <td><div class="actions">
+        <button class="btn ${p.status==='paid'?'btn-danger':'btn-success'} btn-sm" onclick="markPaid(${p.id})">${p.status==='paid'?'Unpaid':'Paid'}</button>
+        <button class="btn btn-neutral btn-sm" onclick="openEdit(${p.id})">Edit</button>
+        <button class="btn btn-danger btn-sm"  onclick="deletePayment(${p.id})">Delete</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+function clearFilters() {
+  ['f-status','f-month','f-week'].forEach(id => document.getElementById(id).value='all');
+  document.getElementById('f-search').value=''; renderTable();
+}
+
+// ─────────────────── CLOSE ON OVERLAY CLICK ──────
+['add-overlay','edit-overlay','settings-overlay'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+});
+
+// ─────────────────── INIT ────────────────────────
+(function init() {
+  const now = new Date();
+  document.getElementById('hdr-date').textContent =
+    now.toLocaleDateString('en-IN', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  document.getElementById('hdr-week').textContent = isoWeek(now);
+
+  if (!SCRIPT_URL) { showSetup(); renderDashboard(); renderCalendar(); }
+  else { loadAll(); }
+})();
+</script>
+</body>
+</html>
